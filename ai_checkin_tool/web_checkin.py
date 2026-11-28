@@ -1,5 +1,6 @@
 import json
 import os
+from markupsafe import escape
 from datetime import datetime
 
 from flask import Flask, render_template, request, session, redirect
@@ -503,18 +504,17 @@ def home():
 
 @app.route("/checkin", methods=["GET", "POST"])
 def checkin():
-    selected_client = request.args.get("client", "").strip()
-
+    selected_client = escape(request.args.get("client", "").strip())
     if request.method == "POST":
         checkin_data = {
             "date": datetime.now().isoformat(),
-            "client": request.form.get("client", "").strip(),
-            "weight": request.form.get("weight", "").strip(),
-            "goal": request.form.get("goal", "").strip(),
-            "energy": request.form.get("energy", "").strip(),
-            "sleep": request.form.get("sleep", "").strip(),
-            "nutrition": request.form.get("nutrition", "").strip(),
-            "stress": request.form.get("stress", "").strip(),
+            "client": escape(request.form.get("client", "").strip()),
+            "weight": escape(request.form.get("weight", "").strip()),
+            "goal": escape(request.form.get("goal", "").strip()),
+            "energy": escape(request.form.get("energy", "").strip()),
+            "sleep": escape(request.form.get("sleep", "").strip()),
+            "nutrition": escape(request.form.get("nutrition", "").strip()),
+            "stress": escape(request.form.get("stress", "").strip()),
             "win": request.form.get("win", "").strip(),
             "struggle": request.form.get("struggle", "").strip(),
             "coach_note": "",
@@ -672,14 +672,13 @@ def workout_logger():
     if not is_coach_logged_in():
         return redirect("/coach-login")
 
-    selected_client = request.args.get("client", "").strip()
-
+        selected_client = escape(request.args.get("client", "").strip())
     if request.method == "POST":
-        client_name = request.form.get("client", "").strip()
-        exercise = request.form.get("exercise", "").strip()
-        weight = request.form.get("weight", "").strip()
-        reps = request.form.get("reps", "").strip()
-        notes = request.form.get("notes", "").strip()
+        client_name = escape(request.form.get("client", "").strip())
+        exercise = escape(request.form.get("exercise", "").strip())
+        weight = escape(request.form.get("weight", "").strip())
+        reps = escape(request.form.get("reps", "").strip())
+        notes = escape(request.form.get("notes", "").strip())
 
         # Validate required fields
         if not client_name or not exercise:
@@ -765,10 +764,10 @@ def workout_logger():
     return f"""
     <h1>Log Workout</h1>
 
-   <form
-    method="POST"
-    action="/workout?client={selected_client}"
-    onsubmit="disableWorkoutButton()">
+       <form
+        method="POST"
+        action="/workout"
+        onsubmit="disableWorkoutButton()">
 
         <label>Client Name:</label><br>
 
