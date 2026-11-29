@@ -3,7 +3,7 @@ import os
 from markupsafe import escape
 from datetime import datetime
 
-from flask import Flask, render_template, request, session, redirect
+from flask import Flask, render_template, request, session, redirect, url_for
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -342,8 +342,8 @@ def build_client_summary(client_checkins):
     <p><strong>Average Nutrition:</strong> {avg_nutrition}/10</p>
     <p><strong>Average Stress:</strong> {avg_stress}/10</p>
 
-    <p><strong>Latest Win:</strong> {latest['win']}</p>
-    <p><strong>Latest Struggle:</strong> {latest['struggle']}</p>
+    <p><strong>Latest Win:</strong> {escape(latest['win'])}</p>
+    <p><strong>Latest Struggle:</strong> {escape(latest['struggle'])}</p>
 
     <hr>
     """
@@ -447,7 +447,7 @@ def build_workout_history(client_name):
         <p>Log this client's first workout to begin tracking progress.</p>
         """
 
-        total_workouts = len(client_workouts)
+    total_workouts = len(client_workouts)
 
     unique_exercises = {
         workout["exercise"].strip().lower()
@@ -455,7 +455,7 @@ def build_workout_history(client_name):
         if workout.get("exercise", "").strip()
     }
     
-    total_exercises = new_func(unique_exercises)
+    total_exercises = len(unique_exercises)
 
     last_workout = max(
         workout.get("date", "")
@@ -464,7 +464,7 @@ def build_workout_history(client_name):
 
     workout_html = f"""
     <h2>🏋️ Workout History</h2>
-    <p><strong>Total Workouts:</strong> {load_workouts()}</p>
+    <p><strong>Total Workouts:</strong> {total_workouts}</p>
     <p><strong>Different Exercises:</strong> {total_exercises}</p>
     <p><strong>Last Workout:</strong> {last_workout}</p>
     """
@@ -492,9 +492,6 @@ def build_workout_history(client_name):
 
     return workout_html
 
-def new_func(unique_exercises):
-    total_exercises = len(unique_exercises)
-    return total_exercises
 
 
 @app.route("/")
@@ -508,7 +505,7 @@ def checkin():
     if request.method == "POST":
         checkin_data = {
             "date": datetime.now().isoformat(),
-            "client": escape(request.form.get("client", "").strip()),
+            "client": " ".join(request.form.get("client", "").split()),
             "weight": escape(request.form.get("weight", "").strip()),
             "goal": escape(request.form.get("goal", "").strip()),
             "energy": escape(request.form.get("energy", "").strip()),
@@ -519,6 +516,9 @@ def checkin():
             "struggle": request.form.get("struggle", "").strip(),
             "coach_note": "",
         }
+
+        if not checkin_data["client"]:
+            return "Client name is required.", 400
 
         checkins = load_checkins()
         checkins.append(checkin_data)
@@ -541,15 +541,15 @@ def checkin():
         return f"""
         <h1>Check-in Submitted ✅</h1>
 
-        <p><strong>Client:</strong> {checkin_data['client']}</p>
+        <p><strong>Client:</strong> {escape(checkin_data['client'])}</p>
         <p><strong>Weight:</strong> {checkin_data['weight']}</p>
         <p><strong>Goal:</strong> {checkin_data['goal']}</p>
         <p><strong>Energy:</strong> {checkin_data['energy']}/10</p>
         <p><strong>Sleep:</strong> {checkin_data['sleep']}/10</p>
         <p><strong>Nutrition:</strong> {checkin_data['nutrition']}/10</p>
         <p><strong>Stress:</strong> {checkin_data['stress']}/10</p>
-        <p><strong>Win:</strong> {checkin_data['win']}</p>
-        <p><strong>Struggle:</strong> {checkin_data['struggle']}</p>
+        <p><strong>Win:</strong> {escape(checkin_data['win'])}</p>
+        <p><strong>Struggle:</strong> {escape(checkin_data['struggle'])}</p>
 
         <hr>
 
@@ -581,7 +581,7 @@ def checkin():
 
         <p>
             <strong>Main Focus:</strong>
-            {checkin_data['struggle']}
+            {escape(checkin_data['struggle'])}
         </p>
 
         <br>
@@ -592,7 +592,7 @@ def checkin():
     return f"""
     <h1>AI Fitness Check-In</h1>
 
-    <form method="POST">
+    <form method="POST" onsubmit="disableCheckinButton()">
         <label>Client Name:</label><br>
         <input name="client" value="{selected_client}" required><br><br>
 
@@ -651,7 +651,7 @@ def checkin():
         <label>Biggest struggle this week:</label><br>
         <textarea name="struggle" required></textarea><br><br>
 
-                <button type="submit" id="checkinButton">
+        <button type="submit" id="checkinButton">
             Submit Check-In
         </button>
     </form>
@@ -672,9 +672,8 @@ def workout_logger():
     if not is_coach_logged_in():
         return redirect("/coach-login")
 
-        selected_client = escape(request.args.get("client", "").strip())
     if request.method == "POST":
-        client_name = escape(request.form.get("client", "").strip())
+        client_name = " ".join(request.form.get("client", "").split())
         exercise = escape(request.form.get("exercise", "").strip())
         weight = escape(request.form.get("weight", "").strip())
         reps = escape(request.form.get("reps", "").strip())
@@ -729,7 +728,7 @@ def workout_logger():
         return f"""
         <h1>Workout Saved ✅</h1>
 
-        <p><strong>Client:</strong> {workout_data['client']}</p>
+        <p><strong>Client:</strong> {escape(workout_data['client'])}</p>
         <p><strong>Exercise:</strong> {workout_data['exercise']}</p>
         <p><strong>Weight:</strong> {workout_data['weight']}</p>
         <p><strong>Reps:</strong> {workout_data['reps']}</p>
@@ -743,13 +742,13 @@ def workout_logger():
 
         <br>
 
-        <a href="/workout?client={workout_data['client']}">
-            Log another workout for {workout_data['client']}
+        <a href="{escape(url_for('workout_logger', client=workout_data['client']))}">
+            Log another workout for {escape(workout_data['client'])}
         </a>
 
         <br>
 
-        <a href="/client/{workout_data['client']}">
+        <a href="{escape(url_for('client_history', client_name=workout_data['client']))}">
             View client profile
         </a>
 
@@ -761,6 +760,7 @@ def workout_logger():
         """
 
     # Display workout form for GET requests
+    selected_client = escape(request.args.get("client", "").strip())
     return f"""
     <h1>Log Workout</h1>
 
@@ -771,10 +771,7 @@ def workout_logger():
 
         <label>Client Name:</label><br>
 
-        <input
-            name="client"
-            value="{selected_client}"
-            required>
+        <input name="client" value="{selected_client}" required>
         <br><br>
 
         <label>Exercise:</label><br>
@@ -843,7 +840,7 @@ def coach_login():
     return f"""
     <h1>Coach Login</h1>
 
-    <form method="POST" onsubmit="disableCheckinButton()">
+    <form method="POST">
         <label>Password:</label>
 
         <input
@@ -914,9 +911,9 @@ def dashboard():
             priority_cards += f"""
             <a
                 class="priority-client"
-                href="/client/{checkin['client']}">
+                href="{escape(url_for('client_history', client_name=checkin['client']))}">
 
-                <strong>{checkin['client']}</strong>
+                <strong>{escape(checkin['client'])}</strong>
 
                 <div>
                     <span>
@@ -1157,8 +1154,8 @@ def dashboard():
         <div class="card">
             <h2>
                 <a
-                    href="/client/{checkin['client']}">
-                    {checkin['client']}
+                    href="{escape(url_for('client_history', client_name=checkin['client']))}">
+                    {escape(checkin['client'])}
                 </a>
             </h2>
 
@@ -1237,7 +1234,7 @@ def dashboard():
         <span class="insight-label">🏆 Weekly Win</span>
 
         <p>
-            {checkin['win']}
+            {escape(checkin['win'])}
         </p>
     </div>
 
@@ -1245,7 +1242,7 @@ def dashboard():
         <span class="insight-label">🎯 Current Focus</span>
 
         <p>
-            {checkin['struggle']}
+            {escape(checkin['struggle'])}
         </p>
     </div>
 
@@ -1254,26 +1251,26 @@ def dashboard():
             <div class="client-quick-actions">
                 <a
                     class="client-action action-profile"
-                    href="/client/{checkin['client']}">
+                    href="{escape(url_for('client_history', client_name=checkin['client']))}">
                     👤 Coach Profile
                 </a>
 
                 <a
                     class="client-action action-log"
-                    href="/workout?client={checkin['client']}">
+                    href="{escape(url_for('workout_logger', client=checkin['client']))}">
                     🏋️ Log Workout
                 </a>
 
                 <a
                     class="client-action action-checkin-small"
-                    href="/checkin?client={checkin['client']}">
+                    href="{escape(url_for('checkin', client=checkin['client']))}">
                     📝 Check-In
                 </a>
             </div>
 
             <p>
                 <strong>Coach Note:</strong>
-                {checkin.get('coach_note', 'None yet')}
+                {escape(checkin.get('coach_note', 'None yet'))}
             </p>
 
             <form
@@ -1366,7 +1363,7 @@ def client_history(client_name):
 
     if not client_checkins:
         return f"""
-        <h1>No check-ins found for {client_name}</h1>
+        <h1>No check-ins found for {escape(client_name)}</h1>
         <a href="{coach_dashboard_link()}">
             Back to Dashboard
         </a>
@@ -1387,7 +1384,7 @@ def client_history(client_name):
         </div>
 
         <div>
-            <h1>{latest['client']}</h1>
+            <h1>{escape(latest['client'])}</h1>
 
             <p>
                 🎯 Goal:
@@ -1443,14 +1440,14 @@ def client_history(client_name):
                 {checkin['nutrition']}/10
             </p>
             <p><strong>Stress:</strong> {checkin['stress']}/10</p>
-            <p><strong>Win:</strong> {checkin['win']}</p>
-            <p><strong>Struggle:</strong> {checkin['struggle']}</p>
+            <p><strong>Win:</strong> {escape(checkin['win'])}</p>
+            <p><strong>Struggle:</strong> {escape(checkin['struggle'])}</p>
 
             {trend_html}
 
             <p>
                 <strong>Coach Note:</strong>
-                {checkin.get('coach_note', 'None yet')}
+                {escape(checkin.get('coach_note', 'None yet'))}
             </p>
 
             <form
@@ -1477,8 +1474,8 @@ def client_history(client_name):
 
     <p>
         <a
-            href="/workout?client={latest['client']}">
-            + Log Workout for {latest['client']}
+            href="{escape(url_for('workout_logger', client=latest['client']))}">
+            + Log Workout for {escape(latest['client'])}
         </a>
     </p>
 
@@ -1550,8 +1547,8 @@ def search_clients():
     for client in unique_matches:
         results += f"""
         <li>
-            <a href="/client/{client}">
-                {client}
+            <a href="{escape(url_for('client_history', client_name=client))}">
+                {escape(client)}
             </a>
         </li>
         """
@@ -1563,7 +1560,7 @@ def search_clients():
         <input
             name="q"
             placeholder="Search client"
-            value="{query}">
+            value="{escape(query)}">
 
         <button type="submit">
             Search
@@ -1614,8 +1611,8 @@ def leaderboard():
         <li>
             #{rank} -
 
-            <a href="/client/{client}">
-                {client}
+            <a href="{escape(url_for('client_history', client_name=client))}">
+                {escape(client)}
             </a>
 
             ({total} check-ins)
