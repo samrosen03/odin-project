@@ -806,7 +806,11 @@ def workout_logger():
     Clear Form
 </button>
 
-<a href="/dashboard">Cancel</a>
+        <a href="/dashboard">Cancel</a>
+
+        <a href="/client/{selected_client}">
+            Back to Client Profile
+        </a>
     </form>
 
     <script>
