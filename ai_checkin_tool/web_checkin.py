@@ -761,6 +761,14 @@ def workout_logger():
 
     # Display workout form for GET requests
     selected_client = escape(request.args.get("client", "").strip())
+    profile_link = ""
+
+    if selected_client:
+        profile_link = f"""
+        <a href="/client/{selected_client}">
+            Back to Client Profile
+        </a>
+        """
     return f"""
     <h1>Log Workout</h1>
 
@@ -808,9 +816,7 @@ def workout_logger():
 
         <a href="/dashboard">Cancel</a>
 
-        <a href="/client/{selected_client}">
-            Back to Client Profile
-        </a>
+               {profile_link}
     </form>
 
     <script>
