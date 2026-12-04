@@ -430,7 +430,12 @@ def build_attendance_streak(client_checkins):
 
     return f"🔥 {total} Check-Ins"
 
-
+def format_date(date):
+    try:
+        return datetime.fromisoformat(date).strftime("%b %d, %Y")
+    except (ValueError, TypeError):
+        return "Unknown date"
+    
 def build_workout_history(client_name):
     workouts = load_workouts()
 
@@ -466,7 +471,7 @@ def build_workout_history(client_name):
     <h2>🏋️ Workout History</h2>
     <p><strong>Total Workouts:</strong> {total_workouts}</p>
     <p><strong>Different Exercises:</strong> {total_exercises}</p>
-    <p><strong>Last Workout:</strong> {last_workout}</p>
+    <p><strong>Last Workout:</strong> {format_date(last_workout)}</p>
     """
 
     client_workouts.sort(
@@ -479,7 +484,7 @@ def build_workout_history(client_name):
 
         workout_html += f"""
         <div class="card">
-            <p><strong>Date:</strong> {workout['date'][:10]}</p>
+            <p><strong>Date:</strong> {format_date(workout['date'])}</p>
             <p>
                 <strong>Exercise:</strong>
                 {workout['exercise']}{pr_badge}
