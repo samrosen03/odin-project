@@ -507,7 +507,13 @@ def home():
 @app.route("/checkin", methods=["GET", "POST"])
 def checkin():
     selected_client = escape(request.args.get("client", "").strip())
+
     if request.method == "POST":
+        client_name = request.form.get("client", "").strip()
+
+        if not client_name:
+            return "Client name is required.", 400
+
         checkin_data = {
             "date": datetime.now().isoformat(),
             "client": " ".join(request.form.get("client", "").split()),
