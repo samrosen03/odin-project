@@ -513,7 +513,15 @@ def checkin():
 
         if not client_name:
             return "Client name is required.", 400
+        for field in ["energy", "sleep", "nutrition", "stress"]:
+            try:
+                score = int(request.form.get(field, ""))
 
+                if not 1 <= score <= 10:
+                    return f"{field} must be between 1 and 10.", 400
+
+            except ValueError:
+                return f"{field} must be a whole number.", 400
         checkin_data = {
             "date": datetime.now().isoformat(),
             "client": " ".join(request.form.get("client", "").split()),
