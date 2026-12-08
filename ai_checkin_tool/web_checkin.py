@@ -509,8 +509,7 @@ def checkin():
     selected_client = escape(request.args.get("client", "").strip())
 
     if request.method == "POST":
-        client_name = request.form.get("client", "").strip()
-
+        client_name = " ".join(request.form.get("client", "").split())
         if not client_name:
             return "Client name is required.", 400
         for field in ["energy", "sleep", "nutrition", "stress"]:
