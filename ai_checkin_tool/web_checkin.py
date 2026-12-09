@@ -521,6 +521,16 @@ def checkin():
 
             except ValueError:
                 return f"{field} must be a whole number.", 400
+
+        try:
+            weight = float(request.form.get("weight", ""))
+
+            if not 0 < weight < float("inf"):
+                return "Enter a valid positive body weight.", 400
+
+        except ValueError:
+            return "Weight must be a valid number.", 400
+
         checkin_data = {
             "date": datetime.now().isoformat(),
             "client": " ".join(request.form.get("client", "").split()),
