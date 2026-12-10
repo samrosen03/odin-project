@@ -1,4 +1,7 @@
 import json
+import hashlib
+import secrets
+import hmac
 import os
 from markupsafe import escape
 from datetime import datetime
@@ -392,7 +395,7 @@ def build_pr_table(client_name):
             continue
 
         exercise = workout["exercise"]
-        personal_records[exercise] = workout
+        personal_records[exercise.strip().lower()] = workout
 
     if not personal_records:
         return """
@@ -413,7 +416,7 @@ def build_pr_table(client_name):
     for exercise, personal_record in sorted(personal_records.items()):
         table_html += f"""
         <tr>
-            <td>{exercise}</td>
+            <td>{personal_record['exercise']}</td>
             <td>{personal_record['weight']} × {personal_record['reps']}</td>
         </tr>
         """
@@ -436,6 +439,61 @@ def format_date(date):
     except (ValueError, TypeError):
         return "Unknown date"
     
+def workout_record_key(workout):
+    # Identify the actual record, not its position in the sorted history.
+    encoded = json.dumps(workout, sort_keys=True, ensure_ascii=False)
+    return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
+
+
+def workout_delete_token():
+    if "workout_delete_token" not in session:
+        session["workout_delete_token"] = secrets.token_hex(32)
+    return session["workout_delete_token"]
+
+
+def recalculate_workout_prs(workouts, client_name, exercise):
+    best = None
+    # Preserve the original logging order used by check_for_new_pr.
+    for workout in workouts:
+        if workout.get("client", "").strip().lower() != client_name.strip().lower():
+            continue
+        if workout.get("exercise", "").strip().lower() != exercise.strip().lower():
+            continue
+        try:
+            weight = float(workout.get("weight", ""))
+        except (ValueError, TypeError):
+            workout["is_pr"] = False
+            continue
+        if not 0 <= weight < float("inf"):
+            workout["is_pr"] = False
+            continue
+        workout["is_pr"] = best is None or weight > best
+        if workout["is_pr"]:
+            best = weight
+
+
+@app.route("/workout/delete/<record_key>", methods=["POST"])
+def delete_workout(record_key):
+    if not is_coach_logged_in():
+        return redirect("/coach-login")
+
+    expected = session.get("workout_delete_token", "")
+    supplied = request.form.get("delete_token", "")
+    if not expected or not hmac.compare_digest(expected.encode(), supplied.encode()):
+        return "Invalid deletion request. Refresh the client profile.", 403
+
+    workouts = load_workouts()
+    matches = [i for i, workout in enumerate(workouts)
+               if workout_record_key(workout) == record_key]
+    if len(matches) != 1:
+        return "Workout missing or ambiguous. Refresh the client profile.", 409
+
+    removed = workouts.pop(matches[0])
+    recalculate_workout_prs(workouts, removed["client"], removed["exercise"])
+    save_workouts(workouts)
+    return redirect(url_for("client_history", client_name=removed["client"]))
+
+
 def build_workout_history(client_name):
     workouts = load_workouts()
 
@@ -492,6 +550,14 @@ def build_workout_history(client_name):
             <p><strong>Weight:</strong> {workout['weight']}</p>
             <p><strong>Reps:</strong> {workout['reps']}</p>
             <p><strong>Notes:</strong> {workout.get('notes', '')}</p>
+            <form method="POST"
+                  action="{escape(url_for('delete_workout', record_key=workout_record_key(workout)))}"
+                  onsubmit="return confirm('Permanently delete this workout?');">
+                <input type="hidden" name="delete_token" value="{workout_delete_token()}">
+                <button type="submit" style="background:#b91c1c;color:white;">
+                    Delete Workout
+                </button>
+            </form>
         </div>
         """
 
@@ -533,7 +599,7 @@ def checkin():
 
         checkin_data = {
             "date": datetime.now().isoformat(),
-            "client": " ".join(request.form.get("client", "").split()),
+            "client": client_name,
             "weight": escape(request.form.get("weight", "").strip()),
             "goal": escape(request.form.get("goal", "").strip()),
             "energy": escape(request.form.get("energy", "").strip()),
@@ -544,9 +610,6 @@ def checkin():
             "struggle": request.form.get("struggle", "").strip(),
             "coach_note": "",
         }
-
-        if not checkin_data["client"]:
-            return "Client name is required.", 400
 
         checkins = load_checkins()
         checkins.append(checkin_data)
@@ -622,7 +685,7 @@ def checkin():
 
     <form method="POST" onsubmit="disableCheckinButton()">
         <label>Client Name:</label><br>
-        <input name="client" value="{selected_client}" required><br><br>
+        <input name="client" value="{escape(selected_client)}" required><br><br>
 
         <label>Weight:</label><br>
         <input name="weight" required><br><br>
@@ -788,12 +851,12 @@ def workout_logger():
         """
 
     # Display workout form for GET requests
-    selected_client = escape(request.args.get("client", "").strip())
+    selected_client = request.args.get("client", "").strip()
     profile_link = ""
 
     if selected_client:
         profile_link = f"""
-        <a href="/client/{selected_client}">
+        <a href="{escape(url_for('client_history', client_name=selected_client))}">
             Back to Client Profile
         </a>
         """
@@ -807,7 +870,7 @@ def workout_logger():
 
         <label>Client Name:</label><br>
 
-        <input name="client" value="{selected_client}" required>
+        <input name="client" value="{escape(selected_client)}" required>
         <br><br>
 
         <label>Exercise:</label><br>
@@ -898,6 +961,7 @@ def coach_login():
 @app.route("/logout")
 def logout():
     session.pop("coach_logged_in", None)
+    session.pop("workout_delete_token", None)
 
     return redirect("/coach-login")
 
@@ -1047,7 +1111,7 @@ def dashboard():
 
         <div class="stat-card">
             <h3>🏆 Most Active</h3>
-            <p>{most_active}</p>
+            <p>{escape(most_active)}</p>
         </div>
     </div>
     """
@@ -1418,7 +1482,7 @@ def client_history(client_name):
     profile_header = f"""
     <div class="profile-header">
         <div class="profile-avatar">
-            {latest['client'][0].upper()}
+            {escape(latest['client'][:1].upper())}
         </div>
 
         <div>
