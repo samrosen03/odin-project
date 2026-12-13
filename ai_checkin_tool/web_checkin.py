@@ -493,6 +493,82 @@ def delete_workout(record_key):
     save_workouts(workouts)
     return redirect(url_for("client_history", client_name=removed["client"]))
 
+@app.route("/workout/edit/<record_key>", methods=["GET", "POST"])
+def edit_workout(record_key):
+    if not is_coach_logged_in():
+        return redirect("/coach-login")
+
+    workouts = load_workouts()
+
+    matches = [
+        workout for workout in workouts
+        if workout_record_key(workout) == record_key
+    ]
+
+    if len(matches) != 1:
+        return "Workout missing or ambiguous.", 409
+
+    workout = matches[0]
+
+    if request.method == "POST":
+        expected = session.get("workout_delete_token", "")
+        supplied = request.form.get("delete_token", "")
+
+        if not expected or not hmac.compare_digest(
+            expected.encode(), supplied.encode()
+        ):
+            return "Invalid edit request.", 403
+
+        try:
+            weight = float(request.form.get("weight", ""))
+            reps = int(request.form.get("reps", ""))
+        except ValueError:
+            return "Invalid weight or reps.", 400
+
+        if not 0 <= weight < float("inf") or reps <= 0:
+            return "Invalid weight or reps.", 400
+
+        workout["weight"] = str(weight)
+        workout["reps"] = str(reps)
+
+        recalculate_workout_prs(
+            workouts,
+            workout["client"],
+            workout["exercise"],
+        )
+
+        save_workouts(workouts)
+
+        return redirect(url_for(
+            "client_history",
+            client_name=workout["client"]
+        ))
+
+    return f"""
+    <h1>Edit Workout</h1>
+    <p>{escape(workout['exercise'])}</p>
+
+    <form method="POST">
+        <input type="hidden" name="delete_token"
+               value="{workout_delete_token()}">
+
+        <label>Weight (lbs):</label><br>
+        <input type="number" name="weight"
+               value="{escape(workout['weight'])}"
+               min="0" step="any" required><br><br>
+
+        <label>Reps:</label><br>
+        <input type="number" name="reps"
+               value="{escape(workout['reps'])}"
+               min="1" required><br><br>
+
+        <button type="submit">Save Changes</button>
+    </form>
+
+    <a href="{escape(url_for('client_history', client_name=workout['client']))}">
+        Cancel
+    </a>
+    """
 
 def build_workout_history(client_name):
     workouts = load_workouts()
@@ -550,6 +626,9 @@ def build_workout_history(client_name):
             <p><strong>Weight:</strong> {workout['weight']}</p>
             <p><strong>Reps:</strong> {workout['reps']}</p>
             <p><strong>Notes:</strong> {workout.get('notes', '')}</p>
+                        <a href="{escape(url_for('edit_workout', record_key=workout_record_key(workout)))}">
+                Edit Workout
+            </a>
             <form method="POST"
                   action="{escape(url_for('delete_workout', record_key=workout_record_key(workout)))}"
                   onsubmit="return confirm('Permanently delete this workout?');">
