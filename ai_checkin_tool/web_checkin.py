@@ -530,6 +530,9 @@ def edit_workout(record_key):
 
         workout["weight"] = str(weight)
         workout["reps"] = str(reps)
+        workout["notes"] = escape(
+            request.form.get("notes", "").strip()
+        )
 
         recalculate_workout_prs(
             workouts,
@@ -562,7 +565,7 @@ def edit_workout(record_key):
                value="{escape(workout['reps'])}"
                min="1" required><br><br>
 
-        <button type="submit">Save Changes</button>
+           <textarea name="notes" rows="4">{workout.get('notes', '')}</textarea>
     </form>
 
     <a href="{escape(url_for('client_history', client_name=workout['client']))}">
