@@ -17,6 +17,7 @@ app.secret_key = os.getenv("SECRET_KEY")
 
 DATA_FILE = "data/checkins.json"
 WORKOUT_FILE = "data/workouts.json"
+ATTENDANCE_FILE = "data/attendance.json"
 COACH_PASSWORD = os.getenv("COACH_PASSWORD")
 
 if not app.secret_key:
@@ -44,7 +45,20 @@ def save_checkins(checkins):
     with open(DATA_FILE, "w") as file:
         json.dump(checkins, file, indent=2)
 
+def load_attendance():
+    if not os.path.exists(ATTENDANCE_FILE):
+        return []
 
+    with open(ATTENDANCE_FILE, "r") as file:
+        return json.load(file)
+
+
+def save_attendance(attendance):
+    os.makedirs("data", exist_ok=True)
+
+    with open(ATTENDANCE_FILE, "w") as file:
+        json.dump(attendance, file, indent=2)
+        
 def load_workouts():
     if not os.path.exists(WORKOUT_FILE):
         return []
