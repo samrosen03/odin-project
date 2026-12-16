@@ -1546,6 +1546,47 @@ def dashboard():
     {cards}
     """
 
+@app.route("/attendance/<client_name>", methods=["POST"])
+def log_attendance(client_name):
+    if not is_coach_logged_in():
+        return redirect("/coach-login")
+
+    expected = session.get("workout_delete_token", "")
+    supplied = request.form.get("token", "")
+
+    if not expected or not hmac.compare_digest(
+        expected.encode(), supplied.encode()
+    ):
+        return "Invalid request.", 403
+
+    status = request.form.get("status", "")
+
+    if status not in ["Attended", "Missed"]:
+        return "Invalid attendance status.", 400
+
+    attendance = load_attendance()
+    today = datetime.now().strftime("%Y-%m-%d")
+
+    for record in attendance:
+        if (
+            record["client"].lower() == client_name.lower()
+            and record["date"] == today
+        ):
+            record["status"] = status
+            break
+    else:
+        attendance.append({
+            "client": client_name,
+            "date": today,
+            "status": status,
+        })
+
+    save_attendance(attendance)
+
+    return redirect(url_for(
+        "client_history",
+        client_name=client_name
+    ))
 
 @app.route("/client/<client_name>")
 def client_history(client_name):
@@ -1690,7 +1731,26 @@ def client_history(client_name):
     {recent_prs}
 
     <hr>
+    <h2>📅 Client Attendance</h2>
 
+    <form method="POST"
+          action="{escape(url_for('log_attendance', client_name=client_name))}">
+
+        <input type="hidden" name="token"
+               value="{workout_delete_token()}">
+
+        <select name="status" required>
+            <option value="Attended">Attended</option>
+            <option value="Missed">Missed</option>
+        </select>
+
+        <button type="submit">
+            Save Attendance
+        </button>
+    </form>
+
+    <hr>
+    
     {workout_history}
 
     <hr>
