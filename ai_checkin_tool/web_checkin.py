@@ -586,6 +586,42 @@ def edit_workout(record_key):
         Cancel
     </a>
     """
+def build_attendance_history(client_name):
+    attendance = load_attendance()
+
+    client_attendance = [
+        record
+        for record in attendance
+        if record["client"].lower() == client_name.lower()
+    ]
+
+    if not client_attendance:
+        return "<p>No attendance recorded yet.</p>"
+
+    client_attendance.sort(
+        key=lambda record: record["date"],
+        reverse=True,
+    )
+
+    attendance_html = "<h3>Attendance History</h3>"
+
+    for record in client_attendance:
+        color = (
+            "#16a34a"
+            if record["status"] == "Attended"
+            else "#dc2626"
+        )
+
+        attendance_html += f"""
+        <div class="card">
+            <strong>{format_date(record['date'])}</strong>
+            <p style="color:{color};">
+                {escape(record['status'])}
+            </p>
+        </div>
+        """
+
+    return attendance_html
 
 def build_workout_history(client_name):
     workouts = load_workouts()
@@ -1612,6 +1648,7 @@ def client_history(client_name):
     attendance = build_attendance_streak(client_checkins)
     summary_html = build_client_summary(client_checkins)
     workout_history = build_workout_history(client_name)
+    attendance_history = build_attendance_history(client_name)
     recent_prs = build_recent_prs(client_name)
     pr_table = build_pr_table(client_name)
     latest = client_checkins[-1][1]
@@ -1748,6 +1785,7 @@ def client_history(client_name):
             Save Attendance
         </button>
     </form>
+        {attendance_history}
 
     <hr>
     
