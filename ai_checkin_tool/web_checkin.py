@@ -603,8 +603,45 @@ def build_attendance_history(client_name):
         reverse=True,
     )
 
-    attendance_html = "<h3>Attendance History</h3>"
+    total_sessions = len(client_attendance)
 
+    attended = sum(
+        1 for record in client_attendance
+        if record["status"] == "Attended"
+    )
+
+    missed = sum(
+        1 for record in client_attendance
+        if record["status"] == "Missed"
+    )
+
+    attendance_rate = round(
+        attended / total_sessions * 100
+    )
+
+    attendance_html = f"""
+    <div class="card">
+        <h3>Attendance Summary</h3>
+
+        <p>Total Sessions: {total_sessions}</p>
+        <p>Attended: {attended}</p>
+        <p>Missed: {missed}</p>
+
+        <h2>Attendance Rate: {attendance_rate}%</h2>
+
+        <div style="background:#e5e7eb; border-radius:8px;">
+            <div style="
+                width:{attendance_rate}%;
+                background:#16a34a;
+                height:12px;
+                border-radius:8px;">
+            </div>
+        </div>
+    </div>
+
+    <h3>Attendance History</h3>
+    """
+    
     for record in client_attendance:
         color = (
             "#16a34a"
